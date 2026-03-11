@@ -1,6 +1,6 @@
 const canvas = document.getElementById('main_screen');
 const context = canvas.getContext("2d");
-var pressedKeys = {};
+let pressedKeys = {};
 window.onkeyup   = function(e) { pressedKeys[e.keyCode] = false; }
 window.onkeydown = function(e) { pressedKeys[e.keyCode] = true;  }
 
@@ -51,10 +51,10 @@ let heroPeakJumping = false;
 let jumpPressedLastFrame = false;
 let hoverjump = false;
 
-var scrollX = 0;
+let scrollX = 0;
 
-var resetAnimationTime = Date.now();
-var previousHeroAnimationIndex = 1;
+let resetAnimationTime = Date.now();
+let previousHeroAnimationIndex = 1;
 let currentLevel = [];
 
 let points = 0;
@@ -64,7 +64,7 @@ let gameOver = false;
 
 let demoComplete = false;
 
-var levels = [
+let levels = [
     [
         [ 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1],
         [ 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1],
@@ -103,14 +103,14 @@ let hero = {
 }
 
 /* Load Game Music */
-var audioElement = document.getElementById("theAudio");
+let audioElement = document.getElementById("theAudio");
 audioElement.load();
 audioElement.volume = 0.6;
-var audioPlaying = false;
+let audioPlaying = false;
 
 /* For Safari Audio Compatibility */
-var enterPressedInitially = false;
-var beyondTitleScreen = false;
+let enterPressedInitially = false;
+let beyondTitleScreen = false;
 onInitialEnterPress = function(e) {
     if (e.key == "Enter") {
         enterPressedInitially = true;
@@ -120,16 +120,16 @@ onInitialEnterPress = function(e) {
 document.addEventListener('keypress', onInitialEnterPress);
 
 /* Draw Single Level Tile, 32x32 pixels */
-var drawTile = function(x, y, tileIndex) {
-    var sx = (tileIndex*32) - (64*Math.floor(tileIndex/64)*32);
-    var sy = Math.floor(tileIndex/64)*32;
+let drawTile = function(x, y, tileIndex) {
+    let sx = (tileIndex*32) - (64*Math.floor(tileIndex/64)*32);
+    let sy = Math.floor(tileIndex/64)*32;
     context.drawImage(tiles, sx, sy, 32, 32, x, y, 32, 32);
 }
 
 /* Render Level Tiles */
-var drawLevelTiles = function(level, hTiles, vTiles, scrollX) {
-    for (var i=0; i<hTiles; i++) {
-        for (var j=0; j<vTiles; j++) {
+let drawLevelTiles = function(level, hTiles, vTiles, scrollX) {
+    for (let i=0; i<hTiles; i++) {
+        for (let j=0; j<vTiles; j++) {
             if (level[j][i] == 1) {
                 drawTile(32*i-scrollX, j*32, 18+64*3);
             }
@@ -147,7 +147,7 @@ var drawLevelTiles = function(level, hTiles, vTiles, scrollX) {
 }
 
 /* Check Single Tile for Collision with Player or other Sprite */
-var checkSpriteTileCollision = function(sprite, tileX, tileY, tileIndex, collisions) {
+let checkSpriteTileCollision = function(sprite, tileX, tileY, tileIndex, collisions) {
     if ((sprite.levelX + sprite.spriteWidth >= tileX &&
         sprite.levelX <= tileX + TILE_SIZE) && 
         (sprite.levelY + sprite.spriteHeight >= tileY &&
@@ -177,7 +177,7 @@ var checkSpriteTileCollision = function(sprite, tileX, tileY, tileIndex, collisi
 }
 
 /* Check for Collision Between Hero and Level Tiles */
-var checkSpriteTileCollisions = function(sprite, level) {
+let checkSpriteTileCollisions = function(sprite, level) {
     let levelWidth = level[0].length;
     let levelHeight = level.length;
     let collisions = {
@@ -189,7 +189,7 @@ var checkSpriteTileCollisions = function(sprite, level) {
     }
     for (let i=0; i<levelWidth; i++) {
         for (let j=0; j<levelHeight; j++) {
-            if (level[j][i] != 0) {
+            if (level[j][i] !== 0) {
                 checkSpriteTileCollision(sprite, i*TILE_SIZE, 
                     j*TILE_SIZE, level[j][i], collisions);
             }
@@ -199,7 +199,7 @@ var checkSpriteTileCollisions = function(sprite, level) {
 }
 
 /* Reset Game and Level */
-var resetGame = function() {
+let resetGame = function() {
     hero = {
         spriteWidth: 100,
         spriteHeight: 59,
@@ -230,11 +230,11 @@ var resetGame = function() {
 }
 
 /* Title / Menu Screen */
-var titleScreenLoop = function(now, oldTime) {
-    var sx=0;
-    var sy=0;
-    var swidth=384;
-    var sheight=224;
+let titleScreenLoop = function(now, oldTime) {
+    let sx=0;
+    let sy=0;
+    let swidth=384;
+    let sheight=224;
     context.drawImage(titleScreen, sx, sy, swidth, sheight, 0, 0, 816, 480);
     context.font = "90px Luminari, fantasy";
     context.fillStyle = "rgb(242,131,28)";
@@ -256,7 +256,7 @@ var titleScreenLoop = function(now, oldTime) {
 }
 
 /* Game Over Screen */
-var gameOverScreen = function(now, oldTime) {
+let gameOverScreen = function(now, oldTime) {
     context.fillStyle = "black";
     context.fillRect(0, 0, 816, 480);
     context.font = "90px Luminari, fantasy";
@@ -279,7 +279,7 @@ var gameOverScreen = function(now, oldTime) {
 }
 
 /* Level / Demo Complete Screen */
-var demoCompleteScreen = function(now, oldTime) {
+let demoCompleteScreen = function(now, oldTime) {
     context.fillStyle = "rgb(67, 67, 67)";
     context.fillRect(0, 0, 816, 480);
     context.font = "90px Luminari, fantasy";
@@ -306,7 +306,7 @@ var demoCompleteScreen = function(now, oldTime) {
 }
 
 /* Main Game Loop */
-var gameLoop = function(interval) {
+let gameLoop = function(interval) {
 
     /* Clear Screen */
 	context.clearRect(0, 0, canvas.width, canvas.height);
@@ -322,17 +322,17 @@ var gameLoop = function(interval) {
     hero.renderY = hero.levelY;
 
     /* Draw Parallax Layers */
-    for (var i=0; i<layers.length; i++) {
-        if (i==0) {
+    for (let i=0; i<layers.length; i++) {
+        if (i === 0) {
             context.drawImage(layers[i], 0, 0, 816, 480);
         } else {
-            var sx=0.0050*scrollX*Math.pow(2, i);
-            if (i==1) sx-=0;
-            else if (i==4) sx-=Math.floor(sx/263)*263;
+            let sx=0.0050*scrollX*Math.pow(2, i);
+            if (i === 1) sx-=0;
+            else if (i === 4) sx-=Math.floor(sx/263)*263;
             else sx-=Math.floor(sx/272)*272;
-            var sy=0;
-            var swidth=272;
-            var sheight=160;
+            let sy=0;
+            let swidth=272;
+            let sheight=160;
             context.drawImage(layers[i], sx, sy, swidth, sheight, 0, 0, 816, 480);
         }
     }
@@ -342,15 +342,15 @@ var gameLoop = function(interval) {
     /* Draw Hero */
     let currentFrame = Math.floor((((Date.now()-resetAnimationTime)/100) % 
         heroAnimations[heroAnimationIndex][1]));
-    if ((heroAnimationIndex==4 || heroAnimationIndex==5) && heroJumping && 
-        currentFrame == heroAnimations[heroAnimationIndex][1] - 1) {
+    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping &&
+        currentFrame === heroAnimations[heroAnimationIndex][1] - 1) {
         heroPeakJumping = true;
     }
-    if ((heroAnimationIndex==4 || heroAnimationIndex==5) && heroPeakJumping) {
+    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroPeakJumping) {
         currentFrame = heroAnimations[heroAnimationIndex][1] - 1;
     }
     // Left facing, reverse order of frames since images are flipped
-    if (heroDirection == 0) {
+    if (heroDirection === 0) {
         currentFrame = heroAnimations[heroAnimationIndex][1] - currentFrame - 1; 
     }
     context.drawImage(heroAnimations[heroAnimationIndex][0], 
@@ -401,7 +401,7 @@ var gameLoop = function(interval) {
     /* K */
     if (pressedKeys["75"]) {
         if (heroDirection) {
-            if (currentFrame == 4 && previousHeroAnimationIndex == 7) {
+            if (currentFrame === 4 && previousHeroAnimationIndex === 7) {
                 attackCompleted = true;
             }
             if (attackCompleted && pressedKeys["68"]) {
@@ -414,7 +414,7 @@ var gameLoop = function(interval) {
             }
         }
         else {
-            if (currentFrame == 0 && previousHeroAnimationIndex == 6) {
+            if (currentFrame === 0 && previousHeroAnimationIndex === 6) {
                 attackCompleted = true;
             }
             if (attackCompleted && pressedKeys["65"]) {    
@@ -443,7 +443,7 @@ var gameLoop = function(interval) {
     }
     
 
-    if (previousHeroAnimationIndex != heroAnimationIndex) {
+    if (previousHeroAnimationIndex !== heroAnimationIndex) {
         resetAnimationTime = Date.now();
     }
 
@@ -503,7 +503,7 @@ var gameLoop = function(interval) {
     }, 82*TILE_SIZE, 13*TILE_SIZE, 10, touchedWings);
     if (touchedWings.top || touchedWings.bottom || 
         touchedWings.left || touchedWings.right) {
-        if (currentLevel[13][82] == 10) {
+        if (currentLevel[13][82] === 10) {
             points += 800;
             currentLevel[13][82] = 0;
         }
@@ -521,7 +521,7 @@ var gameLoop = function(interval) {
     }, 102*TILE_SIZE, 2*TILE_SIZE, 10, touchedCross);
     if (touchedCross.top || touchedCross.bottom || 
         touchedCross.left || touchedCross.right) {
-        if (currentLevel[2][102] == 12) {
+        if (currentLevel[2][102] === 12) {
             points += 10000;
             currentLevel[2][102] = 0;
         }
