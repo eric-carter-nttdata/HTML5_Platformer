@@ -87,6 +87,7 @@ let levels = [
 const SCREEN_WIDTH = 816;
 const SCREEN_HEIGHT = 480;
 const TILE_SIZE = 32;
+const ENEMY_RADIUS = 18;
 let distanceFromFloor = 0;
 let nearestFloorHeight = -59;
 let newJumpPress = false;
@@ -102,6 +103,15 @@ let hero = {
     velocityY: 0,
 }
 
+let enemy = {
+    x: SCREEN_WIDTH / 2,
+    y: SCREEN_HEIGHT / 2,
+    vx: 0,
+    vy: 0,
+};
+
+let lastEnemyDirectionChange = Date.now();
+
 /* Load Game Music */
 let audioElement = document.getElementById("theAudio");
 audioElement.load();
@@ -112,7 +122,7 @@ let audioPlaying = false;
 let enterPressedInitially = false;
 let beyondTitleScreen = false;
 onInitialEnterPress = function(e) {
-    if (e.key == "Enter") {
+    if (e.key === "Enter") {
         enterPressedInitially = true;
         audioElement.play();
     }
@@ -130,16 +140,16 @@ let drawTile = function(x, y, tileIndex) {
 let drawLevelTiles = function(level, hTiles, vTiles, scrollX) {
     for (let i=0; i<hTiles; i++) {
         for (let j=0; j<vTiles; j++) {
-            if (level[j][i] == 1) {
+            if (level[j][i] === 1) {
                 drawTile(32*i-scrollX, j*32, 18+64*3);
             }
-            else if (level[j][i] == 10) {
+            else if (level[j][i] === 10) {
                 drawTile(32*i-scrollX, j*32, 49+64*9);
             }
-            else if (level[j][i] == 12) {
+            else if (level[j][i] === 12) {
                 drawTile(32*i-scrollX, j*32, 23+64*1);
             }
-            else if (level[j][i] != 0) {
+            else if (level[j][i] !== 0) {
                 drawTile(32*i-scrollX, j*32, (41+level[j][i])+64*6);
             }
         }
@@ -198,6 +208,69 @@ let checkSpriteTileCollisions = function(sprite, level) {
     return collisions;
 }
 
+let initEnemy = function() {
+    const margin = 10;
+    // Start near the top-left corner of the screen
+    enemy.x = ENEMY_RADIUS + margin;
+    enemy.y = ENEMY_RADIUS + margin;
+    enemy.vx = 0;
+    enemy.vy = 0;
+    lastEnemyDirectionChange = Date.now();
+}
+
+let updateEnemy = function(interval) {
+    // Determine target position: chase the hero during gameplay, screen center on title
+    let targetX;
+    let targetY;
+    if (gameStarted) {
+        const heroCenterX = hero.renderX + hero.spriteWidth / 2;
+        const heroCenterY = hero.renderY + hero.spriteHeight / 2;
+        targetX = heroCenterX;
+        targetY = heroCenterY;
+    } else {
+        targetX = SCREEN_WIDTH / 2;
+        targetY = SCREEN_HEIGHT / 2;
+    }
+
+    const dx = targetX - enemy.x;
+    const dy = targetY - enemy.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+    const speed = 27; // pixels per second
+    enemy.vx = (dx / dist) * speed;
+    enemy.vy = (dy / dist) * speed;
+
+    enemy.x += enemy.vx * interval;
+    enemy.y += enemy.vy * interval;
+
+    if (enemy.x < ENEMY_RADIUS) {
+        enemy.x = ENEMY_RADIUS;
+    } else if (enemy.x > SCREEN_WIDTH - ENEMY_RADIUS) {
+        enemy.x = SCREEN_WIDTH - ENEMY_RADIUS;
+    }
+
+    if (enemy.y < ENEMY_RADIUS) {
+        enemy.y = ENEMY_RADIUS;
+    } else if (enemy.y > SCREEN_HEIGHT - ENEMY_RADIUS) {
+        enemy.y = SCREEN_HEIGHT - ENEMY_RADIUS;
+    }
+}
+
+let circleHitsHero = function() {
+    const rectX = hero.renderX;
+    const rectY = hero.renderY;
+    const rectW = hero.spriteWidth;
+    const rectH = hero.spriteHeight;
+
+    const closestX = Math.max(rectX, Math.min(enemy.x, rectX + rectW));
+    const closestY = Math.max(rectY, Math.min(enemy.y, rectY + rectH));
+
+    const dx = enemy.x - closestX;
+    const dy = enemy.y - closestY;
+
+    return dx * dx + dy * dy <= ENEMY_RADIUS * ENEMY_RADIUS;
+}
+
 /* Reset Game and Level */
 let resetGame = function() {
     hero = {
@@ -227,6 +300,7 @@ let resetGame = function() {
     nearestFloorHeight = -59;
     newJumpPress = false;
     attackCompleted = false;
+    initEnemy();
 }
 
 /* Title / Menu Screen */
@@ -492,6 +566,13 @@ let gameLoop = function(interval) {
     }
     hero.levelY += hero.velocityY;
 
+    /* Enemy movement and rendering */
+    updateEnemy(interval);
+    context.fillStyle = "rgba(255, 0, 0, 0.8)";
+    context.beginPath();
+    context.arc(enemy.x, enemy.y, ENEMY_RADIUS, 0, 2 * Math.PI);
+    context.fill();
+
     /* Wings */
     let touchedWings = {top: false, topY:null, 
         bottom:false, left: false, right: false};
@@ -530,6 +611,11 @@ let gameLoop = function(interval) {
     jumpPressedLastFrame = pressedKeys["87"];
     previousHeroAnimationIndex = heroAnimationIndex;
 
+    if (circleHitsHero()) {
+        gameOver = true;
+        gameStarted = false;
+    }
+
     if (hero.levelX + hero.spriteWidth/2 >= 
         TILE_SIZE*currentLevel[0].length) {
         demoComplete = true;
@@ -551,6 +637,7 @@ let previousFrameTime = oldTime;
 
 /* Load Current Level */
 currentLevel = JSON.parse(JSON.stringify(levels[0]));
+initEnemy();
 
 /* Game States */
 setInterval(function() {
