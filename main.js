@@ -16,33 +16,55 @@ const layers = [
 
 const tiles = document.getElementById("tiles");
 
-const heroIdleAnimationLeft     =    document.getElementById("hero-idle-left");
-const heroIdleAnimationRight    =    document.getElementById("hero-idle-right");
-const heroRunAnimationLeft      =    document.getElementById("hero-run-left");
-const heroRunAnimationRight     =    document.getElementById("hero-run-right");
-const heroJumpAnimationLeft     =    document.getElementById("hero-jump-left");
-const heroJumpAnimationRight    =    document.getElementById("hero-jump-right");
-const heroAttackAnimationLeft   =    document.getElementById("hero-attack-left");
-const heroAttackAnimationRight  =    document.getElementById("hero-attack-right");
-const heroCrouchAnimationLeft   =    document.getElementById("hero-crouch-left");
-const heroCrouchAnimationRight  =    document.getElementById("hero-crouch-right");
-const heroHurtAnimationLeft     =    document.getElementById("hero-hurt-left");
-const heroHurtAnimationRight    =    document.getElementById("hero-hurt-right");
+const heroRunFrames = [
+    document.getElementById("hero-run-frame-1"),
+    document.getElementById("hero-run-frame-2"),
+    document.getElementById("hero-run-frame-3"),
+    document.getElementById("hero-run-frame-4"),
+    document.getElementById("hero-run-frame-5"),
+    document.getElementById("hero-run-frame-6"),
+    document.getElementById("hero-run-frame-7"),
+    document.getElementById("hero-run-frame-8"),
+];
 
-let heroAnimations = [
-    [heroIdleAnimationLeft,     4],
-    [heroIdleAnimationRight,    4],
-    [heroRunAnimationLeft,      6],
-    [heroRunAnimationRight,     6],
-    [heroJumpAnimationLeft,     4],
-    [heroJumpAnimationRight,    4],
-    [heroAttackAnimationLeft,   5],
-    [heroAttackAnimationRight,  5],
-    [heroCrouchAnimationLeft,   1],
-    [heroCrouchAnimationRight,  1],
-    [heroHurtAnimationLeft,     1],
-    [heroHurtAnimationRight,    1],
-]
+const heroIdleFrames = [
+    document.getElementById("hero-idle-frame-1"),
+    document.getElementById("hero-idle-frame-2"),
+    document.getElementById("hero-idle-frame-3"),
+    document.getElementById("hero-idle-frame-4"),
+    document.getElementById("hero-idle-frame-5"),
+    document.getElementById("hero-idle-frame-6"),
+    document.getElementById("hero-idle-frame-7"),
+    document.getElementById("hero-idle-frame-8"),
+    document.getElementById("hero-idle-frame-9"),
+    document.getElementById("hero-idle-frame-10"),
+];
+
+const heroJumpFrames = [
+    document.getElementById("hero-jump-frame-1"),
+    document.getElementById("hero-jump-frame-2"),
+    document.getElementById("hero-jump-frame-3"),
+    document.getElementById("hero-jump-frame-4"),
+    document.getElementById("hero-jump-frame-5"),
+    document.getElementById("hero-jump-frame-6"),
+    document.getElementById("hero-jump-frame-7"),
+    document.getElementById("hero-jump-frame-8"),
+    document.getElementById("hero-jump-frame-9"),
+    document.getElementById("hero-jump-frame-10"),
+];
+
+const heroDeadFrames = [
+    document.getElementById("hero-dead-frame-1"),
+    document.getElementById("hero-dead-frame-2"),
+    document.getElementById("hero-dead-frame-3"),
+    document.getElementById("hero-dead-frame-4"),
+    document.getElementById("hero-dead-frame-5"),
+    document.getElementById("hero-dead-frame-6"),
+    document.getElementById("hero-dead-frame-7"),
+    document.getElementById("hero-dead-frame-8"),
+    document.getElementById("hero-dead-frame-9"),
+    document.getElementById("hero-dead-frame-10"),
+];
 
 let heroAnimationIndex = 1;
 let heroDirection = 1;
@@ -317,12 +339,10 @@ let titleScreenLoop = function(now, oldTime) {
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.75+0.15*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
     context.fillText("Press Enter", 240, 260);
-    let currentFrame = Math.floor((((Date.now())/100) % 
-        heroAnimations[heroAnimationIndex][1]));
-    context.drawImage(heroAnimations[heroAnimationIndex][0], 
-        currentFrame*hero.spriteWidth, 0, hero.spriteWidth, 
-        hero.spriteHeight, SCREEN_WIDTH/2-100, 280, 
-        200, 59*2);
+    // Title screen hero: use new idle frames (heroAnimationIndex is 1 = idle right)
+    let idleFrameIndex = Math.floor((((Date.now())/100) % heroIdleFrames.length));
+    let titleHeroImg = heroIdleFrames[idleFrameIndex];
+    context.drawImage(titleHeroImg, SCREEN_WIDTH/2-100, 280, 200, 59*2);
     if (pressedKeys["13"] || (enterPressedInitially && !beyondTitleScreen)) {
         gameStarted = true;
         beyondTitleScreen = true;
@@ -340,12 +360,9 @@ let gameOverScreen = function(now, oldTime) {
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.50+0.10*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
     context.fillText("Press ESC to Exit", 170, 260);
-    let currentFrame = Math.floor((((Date.now())/100) % 
-        heroAnimations[11][1]));
-    context.drawImage(heroAnimations[11][0], 
-        currentFrame*hero.spriteWidth, 0, hero.spriteWidth, 
-        hero.spriteHeight, SCREEN_WIDTH/2-100, 280, 
-        200, 59*2);
+    // Loop the Dead animation (slower: ~120ms per frame)
+    let deadFrameIndex = Math.floor((((Date.now())/120) % heroDeadFrames.length));
+    context.drawImage(heroDeadFrames[deadFrameIndex], SCREEN_WIDTH/2-100, 280, 200, 59*2);
     if (pressedKeys["27"]) {
         resetGame();
         gameOver = false;
@@ -367,15 +384,24 @@ let demoCompleteScreen = function(now, oldTime) {
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.50+0.10*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
     context.fillText("Press ESC to Exit", 200, 290);
-    let currentFrame = Math.floor((((Date.now())/100) % 
-        heroAnimations[3][1]));
-    context.drawImage(heroAnimations[3][0], 
-        currentFrame*hero.spriteWidth, 0, hero.spriteWidth, 
-        hero.spriteHeight, SCREEN_WIDTH/2-100, 280, 
-        200, 59*2);
+    // Hero running in place facing right using new run frames
+    let runFrameIndex = Math.floor((((Date.now())/100) % heroRunFrames.length));
+    context.drawImage(heroRunFrames[runFrameIndex], SCREEN_WIDTH/2-100, 280, 200, 59*2);
     if (pressedKeys["27"]) {
         resetGame();
         demoComplete = false;
+    }
+}
+
+let drawHeroFrameImage = function(image, x, y, width, height, facingRight) {
+    if (facingRight) {
+        context.drawImage(image, x, y, width, height);
+    } else {
+        context.save();
+        context.translate(x + width, y);
+        context.scale(-1, 1);
+        context.drawImage(image, 0, 0, width, height);
+        context.restore();
     }
 }
 
@@ -414,23 +440,33 @@ let gameLoop = function(interval) {
     drawLevelTiles(currentLevel, currentLevel[0].length, currentLevel.length, scrollX);
 
     /* Draw Hero */
-    let currentFrame = Math.floor((((Date.now()-resetAnimationTime)/100) % 
-        heroAnimations[heroAnimationIndex][1]));
-    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping &&
-        currentFrame === heroAnimations[heroAnimationIndex][1] - 1) {
-        heroPeakJumping = true;
+    // Peak jump: hold the last frame when at the top of the jump (using new jump frames)
+    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping) {
+        let jumpFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
+        if (jumpFrameIndex === heroJumpFrames.length - 1) heroPeakJumping = true;
     }
-    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroPeakJumping) {
-        currentFrame = heroAnimations[heroAnimationIndex][1] - 1;
+
+    // Use new individual run-frame images when running
+    if (heroAnimationIndex === 2 || heroAnimationIndex === 3) {
+        const runFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+            heroRunFrames.length));
+        const frameImage = heroRunFrames[runFrameIndex];
+        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+    } else if (heroAnimationIndex === 0 || heroAnimationIndex === 1) {
+        // Use new individual idle-frame images when idle
+        const idleFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+            heroIdleFrames.length));
+        const frameImage = heroIdleFrames[idleFrameIndex];
+        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+    } else if (heroAnimationIndex === 4 || heroAnimationIndex === 5) {
+        // Use new individual jump-frame images when jumping
+        let jumpFrameIndex = heroPeakJumping ? heroJumpFrames.length - 1 : Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
+        const frameImage = heroJumpFrames[jumpFrameIndex];
+        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
     }
-    // Left facing, reverse order of frames since images are flipped
-    if (heroDirection === 0) {
-        currentFrame = heroAnimations[heroAnimationIndex][1] - currentFrame - 1; 
-    }
-    context.drawImage(heroAnimations[heroAnimationIndex][0], 
-        currentFrame*hero.spriteWidth, 0, hero.spriteWidth, 
-        hero.spriteHeight, hero.renderX, hero.renderY, 
-        hero.spriteWidth, hero.spriteHeight);
 
     let collisions = checkSpriteTileCollisions({
         levelX: hero.levelX+25,
@@ -475,9 +511,7 @@ let gameLoop = function(interval) {
     /* K */
     if (pressedKeys["75"]) {
         if (heroDirection) {
-            if (currentFrame === 4 && previousHeroAnimationIndex === 7) {
-                attackCompleted = true;
-            }
+
             if (attackCompleted && pressedKeys["68"]) {
                 heroAnimationIndex = 3;
             }  else if (attackCompleted && 
@@ -488,9 +522,7 @@ let gameLoop = function(interval) {
             }
         }
         else {
-            if (currentFrame === 0 && previousHeroAnimationIndex === 6) {
-                attackCompleted = true;
-            }
+
             if (attackCompleted && pressedKeys["65"]) {    
                 heroAnimationIndex = 2;
             } else if (attackCompleted && 
@@ -540,19 +572,15 @@ let gameLoop = function(interval) {
 
     /* Hover Jump */
     if (hoverjump) {
-        if (heroJumping && !newJumpPress) {
-            newJumpPress = true;
-        } else newJumpPress = false;
+        newJumpPress = heroJumping && !newJumpPress;
         if (newJumpPress) {
             // hero.levelY -= 1;
             hero.velocityY = -4;
         }
     } else {
         /* Traditional Jump */
-        if (heroJumping && !newJumpPress && 
-            distanceFromFloor <= 0 && !jumpPressedLastFrame) {
-            newJumpPress = true;
-        } else newJumpPress = false;
+        newJumpPress = heroJumping && !newJumpPress &&
+            distanceFromFloor <= 0 && !jumpPressedLastFrame;
         if (newJumpPress) {
             hero.levelY -= 1;
             hero.velocityY = -10;
