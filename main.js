@@ -92,6 +92,16 @@ const heroJumpShootFrames = [
     document.getElementById("hero-jump-shoot-frame-5"),
 ];
 
+/* Destroyer enemy sprites */
+const destroyerWalkImg = document.getElementById("destroyer-walk");
+const destroyerIdleImg = document.getElementById("destroyer-idle");
+const destroyerShotImg = document.getElementById("destroyer-shot");
+const destroyerDeadImg = document.getElementById("destroyer-dead");
+const DESTROYER_WALK_FRAMES = 8;
+const DESTROYER_IDLE_FRAMES = 5;
+const DESTROYER_SHOT_FRAMES = 8;
+const DESTROYER_DEAD_FRAMES = 7;
+
 let heroAnimationIndex = 1;
 let heroDirection = 1;
 let heroJumping = false;
@@ -109,6 +119,11 @@ let points = 0;
 
 let projectiles = [];
 let firePressedLastFrame = false;
+
+let destroyerProjectiles = [];
+
+let heroDying = false;
+let heroDeathStartTime = null;
 
 let gameStarted = false;
 let gameOver = false;
@@ -142,6 +157,9 @@ let distanceFromFloor = 0;
 let nearestFloorHeight = -59;
 let newJumpPress = false;
 let attackCompleted = false;
+
+/* Destroyer enemies state */
+let destroyers = [];
 
 let hero = {
     spriteWidth: 100,
@@ -261,6 +279,7 @@ let resetGame = function() {
         velocityY: 0,
     };
     currentLevel = JSON.parse(JSON.stringify(levels[0]));
+    initDestroyers();
     scrollX = 0;
     points = 0;
     hoverjump = false;
@@ -278,6 +297,139 @@ let resetGame = function() {
     nearestFloorHeight = -59;
     newJumpPress = false;
     attackCompleted = false;
+    heroDying = false;
+    heroDeathStartTime = null;
+}
+
+let initDestroyers = function() {
+    destroyers = [];
+    const baseLevel = levels[0];
+    const enemyWidth = Math.round(96 * 1.1);
+    const enemyHeight = Math.round(64 * 1.1);
+
+    const spawnDestroyerOnSegment = function(rowIndex, startCol, endCol, initialDirection) {
+        const platformY = rowIndex * TILE_SIZE;
+        const platformStartX = startCol * TILE_SIZE;
+        const platformEndX = (endCol + 1) * TILE_SIZE;
+
+        destroyers.push({
+            spriteWidth: enemyWidth,
+            spriteHeight: enemyHeight,
+            levelX: platformStartX,
+            levelY: platformY - enemyHeight,
+            leftBound: platformStartX,
+            rightBound: platformEndX - enemyWidth,
+            speed: 70,
+            direction: initialDirection,      // 1 = right, -1 = left
+            state: "walk",     // "walk", "idle", "shoot", "dying", "dead"
+            nextStateTime: 0,  // generic state timer
+            deathStartTime: null,
+            pendingTurnDirection: null,
+            activated: false,
+        });
+    };
+
+    // Original "1,1,1,1,1,1,3" platform: keep one central destroyer
+    (function() {
+        const pattern = [1,1,1,1,1,1,3];
+        let platformInfo = null;
+        for (let rowIndex = 0; rowIndex < baseLevel.length; rowIndex++) {
+            const row = baseLevel[rowIndex];
+            for (let col = 0; col <= row.length - pattern.length; col++) {
+                let matches = true;
+                for (let k = 0; k < pattern.length; k++) {
+                    if (row[col + k] !== pattern[k]) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (matches) {
+                    platformInfo = {
+                        rowIndex: rowIndex,
+                        startCol: col,
+                        endCol: col + pattern.length - 1,
+                    };
+                    break;
+                }
+            }
+            if (platformInfo) break;
+        }
+        if (platformInfo) {
+            spawnDestroyerOnSegment(
+                platformInfo.rowIndex,
+                platformInfo.startCol,
+                platformInfo.endCol,
+                1
+            );
+        }
+    })();
+
+    // Two destroyers on "1,1,1,1,2,3,4,5,4,3,2,1,1,1,1"
+    (function() {
+        const pattern = [1,1,1,1,2,3,4,5,4,3,2,1,1,1,1];
+        let info = null;
+        for (let rowIndex = 0; rowIndex < baseLevel.length; rowIndex++) {
+            const row = baseLevel[rowIndex];
+            for (let col = 0; col <= row.length - pattern.length; col++) {
+                let matches = true;
+                for (let k = 0; k < pattern.length; k++) {
+                    if (row[col + k] !== pattern[k]) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (matches) {
+                    info = { rowIndex, startCol: col };
+                    break;
+                }
+            }
+            if (info) break;
+        }
+        if (info) {
+            const leftStart = info.startCol;
+            const leftEnd = info.startCol + 4;  // "1,1,1,1,2"
+            const rightStart = info.startCol + 10; // "2,1,1,1,1"
+            const rightEnd = info.startCol + 14;
+
+            spawnDestroyerOnSegment(info.rowIndex, leftStart, leftEnd, 1);
+            spawnDestroyerOnSegment(info.rowIndex, rightStart, rightEnd, -1);
+        }
+    })();
+
+    // One destroyer at the end of the level on "1,1,1,1,1,1,1,1,1,1,1,1,1"
+    (function() {
+        const pattern = [1,1,1,1,1,1,1,1,1,1,1,1,1];
+        let info = null;
+        for (let rowIndex = 0; rowIndex < baseLevel.length; rowIndex++) {
+            const row = baseLevel[rowIndex];
+            for (let col = 0; col <= row.length - pattern.length; col++) {
+                let matches = true;
+                for (let k = 0; k < pattern.length; k++) {
+                    if (row[col + k] !== pattern[k]) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (matches) {
+                    info = {
+                        rowIndex,
+                        startCol: col,
+                        endCol: col + pattern.length - 1,
+                    };
+                    break;
+                }
+            }
+            if (info) break;
+        }
+        if (info) {
+            spawnDestroyerOnSegment(
+                info.rowIndex,
+                info.startCol,
+                info.endCol,
+                -1
+            );
+        }
+    })();
 }
 
 /* Title / Menu Screen */
@@ -360,6 +512,131 @@ let drawHeroFrameImage = function(image, x, y, width, height, facingRight) {
     }
 }
 
+/* Draw a single frame from the Destroyer walk spritesheet */
+let drawDestroyerWalkFrame = function(frameIndex, x, y, width, height, facingRight) {
+    if (!destroyerWalkImg) return;
+
+    const totalWidth = destroyerWalkImg.width || 1024;
+    const totalHeight = destroyerWalkImg.height || 128;
+    const frameWidth = totalWidth / DESTROYER_WALK_FRAMES;
+    const frameHeight = totalHeight;
+
+    const sx = frameIndex * frameWidth;
+    const sy = 0;
+
+    if (facingRight) {
+        context.drawImage(
+            destroyerWalkImg,
+            sx, sy, frameWidth, frameHeight,
+            x, y, width, height
+        );
+    } else {
+        context.save();
+        context.translate(x + width, y);
+        context.scale(-1, 1);
+        context.drawImage(
+            destroyerWalkImg,
+            sx, sy, frameWidth, frameHeight,
+            0, 0, width, height
+        );
+        context.restore();
+    }
+}
+
+/* Draw a single frame from the Destroyer idle spritesheet */
+let drawDestroyerIdleFrame = function(frameIndex, x, y, width, height, facingRight) {
+    if (!destroyerIdleImg) return;
+
+    const totalWidth = destroyerIdleImg.width || 1024;
+    const totalHeight = destroyerIdleImg.height || 128;
+    const frameWidth = totalWidth / DESTROYER_IDLE_FRAMES;
+    const frameHeight = totalHeight;
+
+    const sx = frameIndex * frameWidth;
+    const sy = 0;
+
+    if (facingRight) {
+        context.drawImage(
+            destroyerIdleImg,
+            sx, sy, frameWidth, frameHeight,
+            x, y, width, height
+        );
+    } else {
+        context.save();
+        context.translate(x + width, y);
+        context.scale(-1, 1);
+        context.drawImage(
+            destroyerIdleImg,
+            sx, sy, frameWidth, frameHeight,
+            0, 0, width, height
+        );
+        context.restore();
+    }
+}
+
+/* Draw a single frame from the Destroyer shooting spritesheet */
+let drawDestroyerShotFrame = function(frameIndex, x, y, width, height, facingRight) {
+    if (!destroyerShotImg) return;
+
+    const totalWidth = destroyerShotImg.width || 1024;
+    const totalHeight = destroyerShotImg.height || 128;
+    const frameWidth = totalWidth / DESTROYER_SHOT_FRAMES;
+    const frameHeight = totalHeight;
+
+    const sx = frameIndex * frameWidth;
+    const sy = 0;
+
+    if (facingRight) {
+        context.drawImage(
+            destroyerShotImg,
+            sx, sy, frameWidth, frameHeight,
+            x, y, width, height
+        );
+    } else {
+        context.save();
+        context.translate(x + width, y);
+        context.scale(-1, 1);
+        context.drawImage(
+            destroyerShotImg,
+            sx, sy, frameWidth, frameHeight,
+            0, 0, width, height
+        );
+        context.restore();
+    }
+}
+
+/* Draw a single frame from the Destroyer death spritesheet */
+let drawDestroyerDeadFrame = function(frameIndex, x, y, width, height, facingRight) {
+    if (!destroyerDeadImg) return;
+
+    const totalWidth = destroyerDeadImg.width || 1024;
+    const totalHeight = destroyerDeadImg.height || 128;
+    const frameWidth = totalWidth / DESTROYER_DEAD_FRAMES;
+    const frameHeight = totalHeight;
+
+    const clampedIndex = Math.min(frameIndex, DESTROYER_DEAD_FRAMES - 1);
+    const sx = clampedIndex * frameWidth;
+    const sy = 0;
+
+    if (facingRight) {
+        context.drawImage(
+            destroyerDeadImg,
+            sx, sy, frameWidth, frameHeight,
+            x, y, width, height
+        );
+    } else {
+        context.save();
+        context.translate(x + width, y);
+        context.scale(-1, 1);
+        context.drawImage(
+            destroyerDeadImg,
+            sx, sy, frameWidth, frameHeight,
+            0, 0, width, height
+        );
+        context.restore();
+    }
+}
+
 /* Main Game Loop */
 let gameLoop = function(interval) {
 
@@ -413,60 +690,183 @@ let gameLoop = function(interval) {
 
     drawLevelTiles(currentLevel, currentLevel[0].length, currentLevel.length, scrollX);
 
-    /* Draw Hero */
-    const isShooting = !!pressedKeys["70"]; // F key
+    /* Destroyer enemies movement and rendering */
+    for (let di = 0; di < destroyers.length; di++) {
+        const destroyer = destroyers[di];
+        const now = Date.now();
 
-    // Peak jump: hold the last frame when at the top of the jump (using new jump frames)
-    if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping) {
-        let jumpFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
-        if (jumpFrameIndex === heroJumpFrames.length - 1) heroPeakJumping = true;
+        const enemyRenderX = destroyer.levelX - scrollX;
+        const enemyRenderY = destroyer.levelY;
+
+        // Activate shooting logic only once the Destroyer is on screen
+        if (!destroyer.activated &&
+            enemyRenderX + destroyer.spriteWidth > 0 &&
+            enemyRenderX < SCREEN_WIDTH) {
+            destroyer.activated = true;
+        }
+
+        if (destroyer.state === "walk") {
+            destroyer.levelX += destroyer.speed * interval * destroyer.direction;
+
+            if (destroyer.levelX <= destroyer.leftBound) {
+                destroyer.levelX = destroyer.leftBound;
+                if (destroyer.activated) {
+                    destroyer.state = "shoot";
+                    destroyer.nextStateTime = now + 550;
+                    destroyer.pendingTurnDirection = 1;
+                } else {
+                    // Just turn around off-screen without shooting
+                    destroyer.direction = 1;
+                }
+            } else if (destroyer.levelX >= destroyer.rightBound) {
+                destroyer.levelX = destroyer.rightBound;
+                if (destroyer.activated) {
+                    destroyer.state = "shoot";
+                    destroyer.nextStateTime = now + 550;
+                    destroyer.pendingTurnDirection = -1;
+                } else {
+                    // Just turn around off-screen without shooting
+                    destroyer.direction = -1;
+                }
+            }
+        } else if (destroyer.state === "idle") {
+            if (now >= destroyer.nextStateTime) {
+                destroyer.state = "walk";
+                if (destroyer.pendingTurnDirection !== null) {
+                    destroyer.direction = destroyer.pendingTurnDirection;
+                    destroyer.pendingTurnDirection = null;
+                }
+            }
+        } else if (destroyer.state === "shoot") {
+            if (now >= destroyer.nextStateTime) {
+                // Fire a single projectile at the end of the shoot animation
+                const dir = destroyer.direction;
+                const projSpeed = 260;
+                destroyerProjectiles.push({
+                    x: destroyer.levelX + (dir === 1 ? destroyer.spriteWidth : 0) + dir * 8,
+                    y: destroyer.levelY + destroyer.spriteHeight * 0.55,
+                    vx: projSpeed * dir,
+                });
+                destroyer.state = "idle";
+                destroyer.nextStateTime = now + 800;
+            }
+        } else if (destroyer.state === "dying") {
+            const elapsed = now - (destroyer.deathStartTime || now);
+            const deathFrameIndex = Math.floor(elapsed / 120);
+            if (deathFrameIndex >= DESTROYER_DEAD_FRAMES) {
+                destroyer.state = "dead";
+            }
+        }
+
+        if (destroyer.state === "walk") {
+            const walkFrameIndex = Math.floor(((Date.now()) / 100) % DESTROYER_WALK_FRAMES);
+            drawDestroyerWalkFrame(
+                walkFrameIndex,
+                enemyRenderX,
+                enemyRenderY,
+                destroyer.spriteWidth,
+                destroyer.spriteHeight,
+                destroyer.direction === 1
+            );
+        } else if (destroyer.state === "shoot") {
+            const shotFrameIndex = Math.floor(((Date.now()) / 90) % DESTROYER_SHOT_FRAMES);
+            drawDestroyerShotFrame(
+                shotFrameIndex,
+                enemyRenderX,
+                enemyRenderY,
+                destroyer.spriteWidth,
+                destroyer.spriteHeight,
+                destroyer.direction === 1
+            );
+        } else if (destroyer.state === "idle") {
+            const idleFrameIndex = Math.floor(((Date.now()) / 140) % DESTROYER_IDLE_FRAMES);
+            drawDestroyerIdleFrame(
+                idleFrameIndex,
+                enemyRenderX,
+                enemyRenderY,
+                destroyer.spriteWidth,
+                destroyer.spriteHeight,
+                destroyer.direction === 1
+            );
+        } else if (destroyer.state === "dying" || destroyer.state === "dead") {
+            const elapsed = now - (destroyer.deathStartTime || now);
+            const deathFrameIndex = Math.floor(elapsed / 120);
+            drawDestroyerDeadFrame(
+                deathFrameIndex,
+                enemyRenderX,
+                enemyRenderY,
+                destroyer.spriteWidth,
+                destroyer.spriteHeight,
+                destroyer.direction === 1
+            );
+        }
     }
 
-    // Choose animation frames based on movement state and shooting
-    if (heroAnimationIndex === 2 || heroAnimationIndex === 3) {
-        // Running
-        if (isShooting) {
-            const idx = Math.floor((((Date.now()-resetAnimationTime)/100) % heroRunShootFrames.length));
-            const frameImage = heroRunShootFrames[idx];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
-        } else {
-            const runFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
-                heroRunFrames.length));
-            const frameImage = heroRunFrames[runFrameIndex];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+    /* Draw Hero */
+    if (heroDying) {
+        const elapsed = Date.now() - (heroDeathStartTime || Date.now());
+        let deadFrameIndex = Math.floor((elapsed / 120) % heroDeadFrames.length);
+        if (deadFrameIndex >= heroDeadFrames.length) {
+            deadFrameIndex = heroDeadFrames.length - 1;
         }
-    } else if (heroAnimationIndex === 0 || heroAnimationIndex === 1) {
-        // Idle
-        if (isShooting) {
-            const idx = Math.floor((((Date.now()-resetAnimationTime)/120) % heroShootFrames.length));
-            const frameImage = heroShootFrames[idx];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
-        } else {
-            const idleFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
-                heroIdleFrames.length));
-            const frameImage = heroIdleFrames[idleFrameIndex];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        const frameImage = heroDeadFrames[deadFrameIndex];
+        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+    } else {
+        const isShooting = !!pressedKeys["70"]; // F key
+
+        // Peak jump: hold the last frame when at the top of the jump (using new jump frames)
+        if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping) {
+            let jumpFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
+            if (jumpFrameIndex === heroJumpFrames.length - 1) heroPeakJumping = true;
         }
-    } else if (heroAnimationIndex === 4 || heroAnimationIndex === 5) {
-        // Jumping
-        if (isShooting) {
-            const idx = heroPeakJumping
-                ? heroJumpShootFrames.length - 1
-                : Math.floor((((Date.now()-resetAnimationTime)/120) % heroJumpShootFrames.length));
-            const frameImage = heroJumpShootFrames[idx];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
-        } else {
-            let jumpFrameIndex = heroPeakJumping
-                ? heroJumpFrames.length - 1
-                : Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
-            const frameImage = heroJumpFrames[jumpFrameIndex];
-            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+
+        // Choose animation frames based on movement state and shooting
+        if (heroAnimationIndex === 2 || heroAnimationIndex === 3) {
+            // Running
+            if (isShooting) {
+                const idx = Math.floor((((Date.now()-resetAnimationTime)/100) % heroRunShootFrames.length));
+                const frameImage = heroRunShootFrames[idx];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            } else {
+                const runFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+                    heroRunFrames.length));
+                const frameImage = heroRunFrames[runFrameIndex];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            }
+        } else if (heroAnimationIndex === 0 || heroAnimationIndex === 1) {
+            // Idle
+            if (isShooting) {
+                const idx = Math.floor((((Date.now()-resetAnimationTime)/120) % heroShootFrames.length));
+                const frameImage = heroShootFrames[idx];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            } else {
+                const idleFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+                    heroIdleFrames.length));
+                const frameImage = heroIdleFrames[idleFrameIndex];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            }
+        } else if (heroAnimationIndex === 4 || heroAnimationIndex === 5) {
+            // Jumping
+            if (isShooting) {
+                const idx = heroPeakJumping
+                    ? heroJumpShootFrames.length - 1
+                    : Math.floor((((Date.now()-resetAnimationTime)/120) % heroJumpShootFrames.length));
+                const frameImage = heroJumpShootFrames[idx];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            } else {
+                let jumpFrameIndex = heroPeakJumping
+                    ? heroJumpFrames.length - 1
+                    : Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
+                const frameImage = heroJumpFrames[jumpFrameIndex];
+                drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                    hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+            }
         }
     }
 
@@ -477,143 +877,192 @@ let gameLoop = function(interval) {
         spriteHeight: hero.spriteHeight
     }, currentLevel);
 
-    /* A */
-    if (pressedKeys["65"]) {
-        if (hero.levelX > -25 && !collisions.left) {
-            hero.levelX -= 240*interval;
+    if (!heroDying) {
+        /* A */
+        if (pressedKeys["65"]) {
+            if (hero.levelX > -25 && !collisions.left) {
+                hero.levelX -= 240*interval;
+            }
+            heroAnimationIndex = 2;
+            heroDirection = 0;
         }
-        heroAnimationIndex = 2;
-        heroDirection = 0;
-    }
 
-    /* D */
-    if (pressedKeys["68"]) {
-        if (hero.levelX + hero.spriteWidth - 25 - 30 < 
-            currentLevel[0].length*TILE_SIZE && !collisions.right) {
-            hero.levelX += 240*interval;
+        /* D */
+        if (pressedKeys["68"]) {
+            if (hero.levelX + hero.spriteWidth - 25 - 30 < 
+                currentLevel[0].length*TILE_SIZE && !collisions.right) {
+                hero.levelX += 240*interval;
+            }
+            heroAnimationIndex = 3;
+            heroDirection = 1;
         }
-        heroAnimationIndex = 3;
-        heroDirection = 1;
-    }
 
-    if (!(pressedKeys[65] || pressedKeys[68])) {
-        if (heroDirection) heroAnimationIndex = 1;
-        else heroAnimationIndex = 0;
-    }
+        if (!(pressedKeys[65] || pressedKeys[68])) {
+            if (heroDirection) heroAnimationIndex = 1;
+            else heroAnimationIndex = 0;
+        }
 
-    /* S */
-    if (pressedKeys["83"]) {
-        if (heroDirection) {
-            heroAnimationIndex = 9;
+        /* S */
+        if (pressedKeys["83"]) {
+            if (heroDirection) {
+                heroAnimationIndex = 9;
+            } else {
+                heroAnimationIndex = 8;
+            }
+        }
+
+        /* K */
+        if (pressedKeys["75"]) {
+            if (heroDirection) {
+
+                if (attackCompleted && pressedKeys["68"]) {
+                    heroAnimationIndex = 3;
+                }  else if (attackCompleted && 
+                    !(pressedKeys[65] || pressedKeys[68])) {
+                    heroAnimationIndex = 1;
+                } else {
+                    heroAnimationIndex = 7;
+                }
+            }
+            else {
+
+                if (attackCompleted && pressedKeys["65"]) {    
+                    heroAnimationIndex = 2;
+                } else if (attackCompleted && 
+                    !(pressedKeys[65] || pressedKeys[68])) {
+                    heroAnimationIndex = 0;
+                } else {
+                    heroAnimationIndex = 6;
+                }
+            }
         } else {
-            heroAnimationIndex = 8;
+            attackCompleted = false;
         }
-    }
 
-    /* K */
-    if (pressedKeys["75"]) {
-        if (heroDirection) {
-
-            if (attackCompleted && pressedKeys["68"]) {
-                heroAnimationIndex = 3;
-            }  else if (attackCompleted && 
-                !(pressedKeys[65] || pressedKeys[68])) {
-                heroAnimationIndex = 1;
-            } else {
-                heroAnimationIndex = 7;
+        /* W */
+        if (pressedKeys["87"]) {
+            if (distanceFromFloor > 0 || hoverjump) {
+                if (heroDirection) heroAnimationIndex = 5;
+                else heroAnimationIndex = 4;
             }
+            heroJumping = true;
+        } else {
+            heroJumping = false;
+            heroPeakJumping = false;
         }
-        else {
+        
 
-            if (attackCompleted && pressedKeys["65"]) {    
-                heroAnimationIndex = 2;
-            } else if (attackCompleted && 
-                !(pressedKeys[65] || pressedKeys[68])) {
-                heroAnimationIndex = 0;
-            } else {
-                heroAnimationIndex = 6;
-            }
+        if (previousHeroAnimationIndex !== heroAnimationIndex) {
+            resetAnimationTime = Date.now();
         }
-    } else {
-        attackCompleted = false;
-    }
-
-    /* W */
-    if (pressedKeys["87"]) {
-        if (distanceFromFloor > 0 || hoverjump) {
-            if (heroDirection) heroAnimationIndex = 5;
-            else heroAnimationIndex = 4;
-        }
-        heroJumping = true;
-    } else {
-        heroJumping = false;
-        heroPeakJumping = false;
-    }
-    
-
-    if (previousHeroAnimationIndex !== heroAnimationIndex) {
-        resetAnimationTime = Date.now();
     }
 
     /* Physics */
-    if ((hero.velocityY >= 0 && collisions.top)) {
-        nearestFloorHeight = SCREEN_HEIGHT-collisions.topY;
-    } else nearestFloorHeight = -hero.spriteHeight;
+    if (!heroDying) {
+        if ((hero.velocityY >= 0 && collisions.top)) {
+            nearestFloorHeight = SCREEN_HEIGHT-collisions.topY;
+        } else nearestFloorHeight = -hero.spriteHeight;
 
-    distanceFromFloor = SCREEN_HEIGHT - 
-        nearestFloorHeight - (hero.levelY + hero.spriteHeight);
-    if (distanceFromFloor > 0 && !(hoverjump && heroJumping)) {
-        hero.velocityY += 0.5;      /* Gravity */
-    } else {
-        hero.velocityY = 0;
-    }
-    if (distanceFromFloor <= 0) {
-        hero.levelY = SCREEN_HEIGHT - nearestFloorHeight - 
-            hero.spriteHeight;
-    }
-
-    /* Hover Jump */
-    if (hoverjump) {
-        newJumpPress = heroJumping && !newJumpPress;
-        if (newJumpPress) {
-            // hero.levelY -= 1;
-            hero.velocityY = -4;
+        distanceFromFloor = SCREEN_HEIGHT - 
+            nearestFloorHeight - (hero.levelY + hero.spriteHeight);
+        if (distanceFromFloor > 0 && !(hoverjump && heroJumping)) {
+            hero.velocityY += 0.5;      /* Gravity */
+        } else {
+            hero.velocityY = 0;
         }
-    } else {
-        /* Traditional Jump */
-        newJumpPress = heroJumping && !newJumpPress &&
-            distanceFromFloor <= 0 && !jumpPressedLastFrame;
-        if (newJumpPress) {
-            hero.levelY -= 1;
-            hero.velocityY = -10;
+        if (distanceFromFloor <= 0) {
+            hero.levelY = SCREEN_HEIGHT - nearestFloorHeight - 
+                hero.spriteHeight;
         }
-    }
 
-    if ((hero.velocityY > 0 && collisions.top) || 
-        (hero.velocityY < 0 && hero.levelY <= -10) ||
-        (hero.velocityY < 0 && collisions.bottom)) {
-        hero.velocityY = 0;
+        /* Hover Jump */
+        if (hoverjump) {
+            newJumpPress = heroJumping && !newJumpPress;
+            if (newJumpPress) {
+                // hero.levelY -= 1;
+                hero.velocityY = -4;
+            }
+        } else {
+            /* Traditional Jump */
+            newJumpPress = heroJumping && !newJumpPress &&
+                distanceFromFloor <= 0 && !jumpPressedLastFrame;
+            if (newJumpPress) {
+                hero.levelY -= 1;
+                hero.velocityY = -10;
+            }
+        }
+
+        if ((hero.velocityY > 0 && collisions.top) || 
+            (hero.velocityY < 0 && hero.levelY <= -10) ||
+            (hero.velocityY < 0 && collisions.bottom)) {
+            hero.velocityY = 0;
+        }
+        hero.levelY += hero.velocityY;
     }
-    hero.levelY += hero.velocityY;
 
     /* Projectiles */
-    const firePressed = !!pressedKeys["70"]; // F key
-    if (firePressed && !firePressedLastFrame) {
-        const projSpeed = 400;
-        const dir = heroDirection === 1 ? 1 : -1;
-        projectiles.push({
-            x: hero.levelX + hero.spriteWidth / 2 + dir * 10,
-            y: hero.levelY + hero.spriteHeight / 2,
-            vx: projSpeed * dir,
-        });
+    if (!heroDying) {
+        const firePressed = !!pressedKeys["70"]; // F key
+        if (firePressed && !firePressedLastFrame) {
+            const projSpeed = 400;
+            const dir = heroDirection === 1 ? 1 : -1;
+            projectiles.push({
+                x: hero.levelX + hero.spriteWidth / 2 + dir * 10,
+                y: hero.levelY + hero.spriteHeight / 2,
+                vx: projSpeed * dir,
+            });
+        }
+        firePressedLastFrame = firePressed;
     }
-    firePressedLastFrame = firePressed;
 
     // Update and draw projectiles
     context.fillStyle = "rgb(255, 230, 90)";
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         p.x += p.vx * interval;
+
+        // Check collision with Destroyers (while alive)
+        if (destroyers.length > 0) {
+            const projRadius = 5;
+            const projBox = {
+                x: p.x - projRadius,
+                y: p.y - projRadius,
+                w: projRadius * 2,
+                h: projRadius * 2,
+            };
+
+            let projectileConsumed = false;
+            for (let di = 0; di < destroyers.length; di++) {
+                const d = destroyers[di];
+                if (!(d.state === "walk" || d.state === "idle" || d.state === "shoot")) {
+                    continue;
+                }
+                const destroyerBox = {
+                    x: d.levelX + 40,
+                    y: d.levelY + 24,
+                    w: d.spriteWidth - 80,
+                    h: d.spriteHeight - 48,
+                };
+
+                const hit =
+                    projBox.x < destroyerBox.x + destroyerBox.w &&
+                    projBox.x + projBox.w > destroyerBox.x &&
+                    projBox.y < destroyerBox.y + destroyerBox.h &&
+                    projBox.y + projBox.h > destroyerBox.y;
+
+                if (hit) {
+                    d.state = "dying";
+                    d.deathStartTime = Date.now();
+                    points += 5000;
+                    projectiles.splice(i, 1);
+                    projectileConsumed = true;
+                    break;
+                }
+            }
+            if (projectileConsumed) {
+                continue;
+            }
+        }
 
         const renderX = p.x - scrollX;
         const renderY = p.y;
@@ -625,6 +1074,55 @@ let gameLoop = function(interval) {
         // Remove if far off the level or off screen horizontally
         if (p.x < -100 || p.x > currentLevel[0].length * TILE_SIZE + 100) {
             projectiles.splice(i, 1);
+        }
+    }
+
+    // Destroyer projectiles (light-blue, smaller)
+    context.fillStyle = "rgb(170, 230, 255)";
+    for (let i = destroyerProjectiles.length - 1; i >= 0; i--) {
+        const p = destroyerProjectiles[i];
+        p.x += p.vx * interval;
+
+        const projRadius = 3;
+        const renderX = p.x - scrollX;
+        const renderY = p.y;
+
+        context.beginPath();
+        context.arc(renderX, renderY, projRadius, 0, 2 * Math.PI);
+        context.fill();
+
+        // Hero collision with Destroyer projectile
+        if (!gameOver && !heroDying) {
+            const heroMarginX = 20;
+            const heroMarginY = 16;
+            const heroBox = {
+                x: hero.levelX + heroMarginX,
+                y: hero.levelY + heroMarginY,
+                w: hero.spriteWidth - heroMarginX * 2,
+                h: hero.spriteHeight - heroMarginY * 2,
+            };
+            const projBox = {
+                x: p.x - projRadius,
+                y: p.y - projRadius,
+                w: projRadius * 2,
+                h: projRadius * 2,
+            };
+            const hit =
+                heroBox.x < projBox.x + projBox.w &&
+                heroBox.x + heroBox.w > projBox.x &&
+                heroBox.y < projBox.y + projBox.h &&
+                heroBox.y + heroBox.h > projBox.y;
+            if (hit) {
+                heroDying = true;
+                heroDeathStartTime = Date.now();
+                destroyerProjectiles.splice(i, 1);
+                continue;
+            }
+        }
+
+        // Remove if far off the level or off-screen horizontally
+        if (p.x < -100 || p.x > currentLevel[0].length * TILE_SIZE + 100) {
+            destroyerProjectiles.splice(i, 1);
         }
     }
 
@@ -663,8 +1161,56 @@ let gameLoop = function(interval) {
         }
     }
 
+    /* Hero vs. Destroyer collision -> Game Over (only while any Destroyer is alive and the hero not already dying) */
+    if (!gameOver && !heroDying && destroyers.length > 0) {
+        const heroMarginX = 34;
+        const heroMarginY = 22;
+        const destroyerMarginX = 40;
+        const destroyerMarginY = 22;
+
+        const heroBox = {
+            x: hero.levelX + heroMarginX,
+            y: hero.levelY + heroMarginY,
+            w: hero.spriteWidth - heroMarginX * 2,
+            h: hero.spriteHeight - heroMarginY * 2,
+        };
+
+        for (let di = 0; di < destroyers.length; di++) {
+            const d = destroyers[di];
+            if (d.state === "dying" || d.state === "dead") continue;
+
+            const destroyerBox = {
+                x: d.levelX + destroyerMarginX,
+                y: d.levelY + destroyerMarginY,
+                w: d.spriteWidth - destroyerMarginX * 2,
+                h: d.spriteHeight - destroyerMarginY * 2,
+            };
+
+            const overlap =
+                heroBox.x < destroyerBox.x + destroyerBox.w &&
+                heroBox.x + heroBox.w > destroyerBox.x &&
+                heroBox.y < destroyerBox.y + destroyerBox.h &&
+                heroBox.y + heroBox.h > destroyerBox.y;
+
+            if (overlap) {
+                gameOver = true;
+                gameStarted = false;
+                break;
+            }
+        }
+    }
+
     jumpPressedLastFrame = pressedKeys["87"];
     previousHeroAnimationIndex = heroAnimationIndex;
+
+    if (heroDying) {
+        const elapsedDeath = Date.now() - (heroDeathStartTime || Date.now());
+        if (elapsedDeath > 1000) {
+            gameOver = true;
+            gameStarted = false;
+            heroDying = false;
+        }
+    }
 
     if (hero.levelX + hero.spriteWidth/2 >= 
         TILE_SIZE*currentLevel[0].length) {
@@ -687,6 +1233,7 @@ let previousFrameTime = oldTime;
 
 /* Load Current Level */
 currentLevel = JSON.parse(JSON.stringify(levels[0]));
+initDestroyers();
 
 /* Game States */
 setInterval(function() {
