@@ -370,7 +370,7 @@ let gameLoop = function(interval) {
             }
 
             // Foreground anchored to the bottom; others span full height
-            const destHeight = (i === layers.length - 1) ? SCREEN_HEIGHT * 0.25 : SCREEN_HEIGHT;
+            const destHeight = (i === layers.length - 1) ? SCREEN_HEIGHT * 0.65 : SCREEN_HEIGHT;
             const destY = (i === layers.length - 1) ? SCREEN_HEIGHT - destHeight : 0;
 
             // Tile the full image horizontally so it always covers the screen
