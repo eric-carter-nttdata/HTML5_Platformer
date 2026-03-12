@@ -7,11 +7,10 @@ window.onkeydown = function(e) { pressedKeys[e.keyCode] = true;  }
 const titleScreen = document.getElementById("title-screen");
 
 const layers = [
-    document.getElementById("parallax-mountain-bg"),
-    document.getElementById("parallax-mountain-montain-far"),
-    document.getElementById("parallax-mountain-mountains"),
-    document.getElementById("parallax-mountain-trees"),
-    document.getElementById("parallax-mountain-foreground-trees")
+    document.getElementById("parallax-industrial-bg"),
+    document.getElementById("parallax-industrial-building-far"),
+    document.getElementById("parallax-industrial-building"),
+    document.getElementById("parallax-industrial-foreground")
 ];
 
 const tiles = document.getElementById("tiles");
@@ -109,7 +108,6 @@ let levels = [
 const SCREEN_WIDTH = 816;
 const SCREEN_HEIGHT = 480;
 const TILE_SIZE = 32;
-const ENEMY_RADIUS = 18;
 let distanceFromFloor = 0;
 let nearestFloorHeight = -59;
 let newJumpPress = false;
@@ -124,15 +122,6 @@ let hero = {
     renderY: 480-32-59,
     velocityY: 0,
 }
-
-let enemy = {
-    x: SCREEN_WIDTH / 2,
-    y: SCREEN_HEIGHT / 2,
-    vx: 0,
-    vy: 0,
-};
-
-let lastEnemyDirectionChange = Date.now();
 
 /* Load Game Music */
 let audioElement = document.getElementById("theAudio");
@@ -230,69 +219,6 @@ let checkSpriteTileCollisions = function(sprite, level) {
     return collisions;
 }
 
-let initEnemy = function() {
-    const margin = 10;
-    // Start near the top-left corner of the screen
-    enemy.x = ENEMY_RADIUS + margin;
-    enemy.y = ENEMY_RADIUS + margin;
-    enemy.vx = 0;
-    enemy.vy = 0;
-    lastEnemyDirectionChange = Date.now();
-}
-
-let updateEnemy = function(interval) {
-    // Determine target position: chase the hero during gameplay, screen center on title
-    let targetX;
-    let targetY;
-    if (gameStarted) {
-        const heroCenterX = hero.renderX + hero.spriteWidth / 2;
-        const heroCenterY = hero.renderY + hero.spriteHeight / 2;
-        targetX = heroCenterX;
-        targetY = heroCenterY;
-    } else {
-        targetX = SCREEN_WIDTH / 2;
-        targetY = SCREEN_HEIGHT / 2;
-    }
-
-    const dx = targetX - enemy.x;
-    const dy = targetY - enemy.y;
-    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-
-    const speed = 27; // pixels per second
-    enemy.vx = (dx / dist) * speed;
-    enemy.vy = (dy / dist) * speed;
-
-    enemy.x += enemy.vx * interval;
-    enemy.y += enemy.vy * interval;
-
-    if (enemy.x < ENEMY_RADIUS) {
-        enemy.x = ENEMY_RADIUS;
-    } else if (enemy.x > SCREEN_WIDTH - ENEMY_RADIUS) {
-        enemy.x = SCREEN_WIDTH - ENEMY_RADIUS;
-    }
-
-    if (enemy.y < ENEMY_RADIUS) {
-        enemy.y = ENEMY_RADIUS;
-    } else if (enemy.y > SCREEN_HEIGHT - ENEMY_RADIUS) {
-        enemy.y = SCREEN_HEIGHT - ENEMY_RADIUS;
-    }
-}
-
-let circleHitsHero = function() {
-    const rectX = hero.renderX;
-    const rectY = hero.renderY;
-    const rectW = hero.spriteWidth;
-    const rectH = hero.spriteHeight;
-
-    const closestX = Math.max(rectX, Math.min(enemy.x, rectX + rectW));
-    const closestY = Math.max(rectY, Math.min(enemy.y, rectY + rectH));
-
-    const dx = enemy.x - closestX;
-    const dy = enemy.y - closestY;
-
-    return dx * dx + dy * dy <= ENEMY_RADIUS * ENEMY_RADIUS;
-}
-
 /* Reset Game and Level */
 let resetGame = function() {
     hero = {
@@ -322,7 +248,6 @@ let resetGame = function() {
     nearestFloorHeight = -59;
     newJumpPress = false;
     attackCompleted = false;
-    initEnemy();
 }
 
 /* Title / Menu Screen */
@@ -332,13 +257,13 @@ let titleScreenLoop = function(now, oldTime) {
     let swidth=384;
     let sheight=224;
     context.drawImage(titleScreen, sx, sy, swidth, sheight, 0, 0, 816, 480);
-    context.font = "90px Luminari, fantasy";
+    context.font = "75px 'Orbitron', sans-serif";
     context.fillStyle = "rgb(242,131,28)";
-    context.fillText("Platform Pillage", 75, 140);
-    context.font = "60px Luminari, fantasy";
+    context.fillText("RomperBot 9000", 45, 140);
+    context.font = "60px 'Orbitron', sans-serif";
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.75+0.15*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
-    context.fillText("Press Enter", 240, 260);
+    context.fillText("Press Enter", 220, 260);
     // Title screen hero: use new idle frames (heroAnimationIndex is 1 = idle right)
     let idleFrameIndex = Math.floor((((Date.now())/100) % heroIdleFrames.length));
     let titleHeroImg = heroIdleFrames[idleFrameIndex];
@@ -353,13 +278,13 @@ let titleScreenLoop = function(now, oldTime) {
 let gameOverScreen = function(now, oldTime) {
     context.fillStyle = "black";
     context.fillRect(0, 0, 816, 480);
-    context.font = "90px Luminari, fantasy";
+    context.font = "90px 'Orbitron', sans-serif";
     context.fillStyle = "red";
-    context.fillText("Game Over", 170, 140);
-    context.font = "60px Luminari, fantasy";
+    context.fillText("Game Over", 130, 140);
+    context.font = "60px 'Orbitron', sans-serif";
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.50+0.10*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
-    context.fillText("Press ESC to Exit", 170, 260);
+    context.fillText("Press ESC to Exit", 130, 260);
     // Loop the Dead animation (slower: ~120ms per frame)
     let deadFrameIndex = Math.floor((((Date.now())/120) % heroDeadFrames.length));
     context.drawImage(heroDeadFrames[deadFrameIndex], SCREEN_WIDTH/2-100, 280, 200, 59*2);
@@ -373,17 +298,17 @@ let gameOverScreen = function(now, oldTime) {
 let demoCompleteScreen = function(now, oldTime) {
     context.fillStyle = "rgb(67, 67, 67)";
     context.fillRect(0, 0, 816, 480);
-    context.font = "90px Luminari, fantasy";
+    context.font = "70px 'Orbitron', sans-serif";
     context.fillStyle = "#4BB543";
-    context.fillText("Level Complete", 90, 140);
-    context.font = "60px Luminari, fantasy";
+    context.fillText("Level Complete", 97, 140);
+    context.font = "60px 'Orbitron', sans-serif";
     context.fillStyle = "white";
     const zeroPad = (num, places) => String(num).padStart(places, '0');
-    context.fillText("Score: " + zeroPad(points, 5) + " Pts", 180, 220);
-    context.font = "50px Luminari, fantasy";
+    context.fillText("Score: " + zeroPad(points, 5) + " Pts", 130, 220);
+    context.font = "50px 'Orbitron', sans-serif";
     context.fillStyle = "rgb(255, 247, 227, " + 
         (0.50+0.10*Math.cos(2*3.1415*(Math.round(now - oldTime)/1000))) + ")";
-    context.fillText("Press ESC to Exit", 200, 290);
+    context.fillText("Press ESC to Exit", 165, 290);
     // Hero running in place facing right using new run frames
     let runFrameIndex = Math.floor((((Date.now())/100) % heroRunFrames.length));
     context.drawImage(heroRunFrames[runFrameIndex], SCREEN_WIDTH/2-100, 280, 200, 59*2);
@@ -423,17 +348,36 @@ let gameLoop = function(interval) {
 
     /* Draw Parallax Layers */
     for (let i=0; i<layers.length; i++) {
+        const layerImg = layers[i];
+
         if (i === 0) {
-            context.drawImage(layers[i], 0, 0, 816, 480);
+            // Static background
+            context.drawImage(layerImg, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+            // Dark bar along the bottom of the background
+            context.fillStyle = "#19281f";
+            context.fillRect(0, SCREEN_HEIGHT - 30, SCREEN_WIDTH, 30);
         } else {
-            let sx=0.0050*scrollX*Math.pow(2, i);
-            if (i === 1) sx-=0;
-            else if (i === 4) sx-=Math.floor(sx/263)*263;
-            else sx-=Math.floor(sx/272)*272;
-            let sy=0;
-            let swidth=272;
-            let sheight=160;
-            context.drawImage(layers[i], sx, sy, swidth, sheight, 0, 0, 816, 480);
+            const layerWidth = layerImg.width || SCREEN_WIDTH;
+            const layerHeight = layerImg.height || SCREEN_HEIGHT;
+
+            // Parallax scroll based on hero position (no direction flipping)
+            const parallax = 0.0050 * scrollX * Math.pow(2, i);
+
+            // Horizontal tile offset, wrapped within one image width
+            let offset = -(parallax % layerWidth);
+            if (offset > 0) {
+                offset -= layerWidth;
+            }
+
+            // Foreground anchored to the bottom; others span full height
+            const destHeight = (i === layers.length - 1) ? SCREEN_HEIGHT * 0.25 : SCREEN_HEIGHT;
+            const destY = (i === layers.length - 1) ? SCREEN_HEIGHT - destHeight : 0;
+
+            // Tile the full image horizontally so it always covers the screen
+            for (let x = offset; x < SCREEN_WIDTH; x += layerWidth) {
+                context.drawImage(layerImg, 0, 0, layerWidth, layerHeight,
+                    x, destY, layerWidth, destHeight);
+            }
         }
     }
 
@@ -594,13 +538,6 @@ let gameLoop = function(interval) {
     }
     hero.levelY += hero.velocityY;
 
-    /* Enemy movement and rendering */
-    updateEnemy(interval);
-    context.fillStyle = "rgba(255, 0, 0, 0.8)";
-    context.beginPath();
-    context.arc(enemy.x, enemy.y, ENEMY_RADIUS, 0, 2 * Math.PI);
-    context.fill();
-
     /* Wings */
     let touchedWings = {top: false, topY:null, 
         bottom:false, left: false, right: false};
@@ -639,11 +576,6 @@ let gameLoop = function(interval) {
     jumpPressedLastFrame = pressedKeys["87"];
     previousHeroAnimationIndex = heroAnimationIndex;
 
-    if (circleHitsHero()) {
-        gameOver = true;
-        gameStarted = false;
-    }
-
     if (hero.levelX + hero.spriteWidth/2 >= 
         TILE_SIZE*currentLevel[0].length) {
         demoComplete = true;
@@ -665,7 +597,6 @@ let previousFrameTime = oldTime;
 
 /* Load Current Level */
 currentLevel = JSON.parse(JSON.stringify(levels[0]));
-initEnemy();
 
 /* Game States */
 setInterval(function() {
@@ -697,7 +628,7 @@ setInterval(function() {
             audioPlaying = true;
         }
         gameLoop(interval);
-        context.font = "28px Luminari, fantasy";
+        context.font = "28px 'Orbitron', sans-serif";
         context.fillStyle = "rgb(255, 247, 227)";
         context.fillText(points + " Pts", 10, 50);
     }
