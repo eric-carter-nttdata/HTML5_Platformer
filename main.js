@@ -65,6 +65,33 @@ const heroDeadFrames = [
     document.getElementById("hero-dead-frame-10"),
 ];
 
+const heroShootFrames = [
+    document.getElementById("hero-shoot-frame-1"),
+    document.getElementById("hero-shoot-frame-2"),
+    document.getElementById("hero-shoot-frame-3"),
+    document.getElementById("hero-shoot-frame-4"),
+];
+
+const heroRunShootFrames = [
+    document.getElementById("hero-run-shoot-frame-1"),
+    document.getElementById("hero-run-shoot-frame-2"),
+    document.getElementById("hero-run-shoot-frame-3"),
+    document.getElementById("hero-run-shoot-frame-4"),
+    document.getElementById("hero-run-shoot-frame-5"),
+    document.getElementById("hero-run-shoot-frame-6"),
+    document.getElementById("hero-run-shoot-frame-7"),
+    document.getElementById("hero-run-shoot-frame-8"),
+    document.getElementById("hero-run-shoot-frame-9"),
+];
+
+const heroJumpShootFrames = [
+    document.getElementById("hero-jump-shoot-frame-1"),
+    document.getElementById("hero-jump-shoot-frame-2"),
+    document.getElementById("hero-jump-shoot-frame-3"),
+    document.getElementById("hero-jump-shoot-frame-4"),
+    document.getElementById("hero-jump-shoot-frame-5"),
+];
+
 let heroAnimationIndex = 1;
 let heroDirection = 1;
 let heroJumping = false;
@@ -79,6 +106,9 @@ let previousHeroAnimationIndex = 1;
 let currentLevel = [];
 
 let points = 0;
+
+let projectiles = [];
+let firePressedLastFrame = false;
 
 let gameStarted = false;
 let gameOver = false;
@@ -384,32 +414,60 @@ let gameLoop = function(interval) {
     drawLevelTiles(currentLevel, currentLevel[0].length, currentLevel.length, scrollX);
 
     /* Draw Hero */
+    const isShooting = !!pressedKeys["70"]; // F key
+
     // Peak jump: hold the last frame when at the top of the jump (using new jump frames)
     if ((heroAnimationIndex === 4 || heroAnimationIndex === 5) && heroJumping) {
         let jumpFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
         if (jumpFrameIndex === heroJumpFrames.length - 1) heroPeakJumping = true;
     }
 
-    // Use new individual run-frame images when running
+    // Choose animation frames based on movement state and shooting
     if (heroAnimationIndex === 2 || heroAnimationIndex === 3) {
-        const runFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
-            heroRunFrames.length));
-        const frameImage = heroRunFrames[runFrameIndex];
-        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        // Running
+        if (isShooting) {
+            const idx = Math.floor((((Date.now()-resetAnimationTime)/100) % heroRunShootFrames.length));
+            const frameImage = heroRunShootFrames[idx];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        } else {
+            const runFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+                heroRunFrames.length));
+            const frameImage = heroRunFrames[runFrameIndex];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        }
     } else if (heroAnimationIndex === 0 || heroAnimationIndex === 1) {
-        // Use new individual idle-frame images when idle
-        const idleFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
-            heroIdleFrames.length));
-        const frameImage = heroIdleFrames[idleFrameIndex];
-        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        // Idle
+        if (isShooting) {
+            const idx = Math.floor((((Date.now()-resetAnimationTime)/120) % heroShootFrames.length));
+            const frameImage = heroShootFrames[idx];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        } else {
+            const idleFrameIndex = Math.floor((((Date.now()-resetAnimationTime)/100) % 
+                heroIdleFrames.length));
+            const frameImage = heroIdleFrames[idleFrameIndex];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        }
     } else if (heroAnimationIndex === 4 || heroAnimationIndex === 5) {
-        // Use new individual jump-frame images when jumping
-        let jumpFrameIndex = heroPeakJumping ? heroJumpFrames.length - 1 : Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
-        const frameImage = heroJumpFrames[jumpFrameIndex];
-        drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
-            hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        // Jumping
+        if (isShooting) {
+            const idx = heroPeakJumping
+                ? heroJumpShootFrames.length - 1
+                : Math.floor((((Date.now()-resetAnimationTime)/120) % heroJumpShootFrames.length));
+            const frameImage = heroJumpShootFrames[idx];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        } else {
+            let jumpFrameIndex = heroPeakJumping
+                ? heroJumpFrames.length - 1
+                : Math.floor((((Date.now()-resetAnimationTime)/100) % heroJumpFrames.length));
+            const frameImage = heroJumpFrames[jumpFrameIndex];
+            drawHeroFrameImage(frameImage, hero.renderX, hero.renderY,
+                hero.spriteWidth, hero.spriteHeight, heroDirection === 1);
+        }
     }
 
     let collisions = checkSpriteTileCollisions({
@@ -537,6 +595,38 @@ let gameLoop = function(interval) {
         hero.velocityY = 0;
     }
     hero.levelY += hero.velocityY;
+
+    /* Projectiles */
+    const firePressed = !!pressedKeys["70"]; // F key
+    if (firePressed && !firePressedLastFrame) {
+        const projSpeed = 400;
+        const dir = heroDirection === 1 ? 1 : -1;
+        projectiles.push({
+            x: hero.levelX + hero.spriteWidth / 2 + dir * 10,
+            y: hero.levelY + hero.spriteHeight / 2,
+            vx: projSpeed * dir,
+        });
+    }
+    firePressedLastFrame = firePressed;
+
+    // Update and draw projectiles
+    context.fillStyle = "rgb(255, 230, 90)";
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx * interval;
+
+        const renderX = p.x - scrollX;
+        const renderY = p.y;
+
+        context.beginPath();
+        context.arc(renderX, renderY, 5, 0, 2 * Math.PI);
+        context.fill();
+
+        // Remove if far off the level or off screen horizontally
+        if (p.x < -100 || p.x > currentLevel[0].length * TILE_SIZE + 100) {
+            projectiles.splice(i, 1);
+        }
+    }
 
     /* Wings */
     let touchedWings = {top: false, topY:null, 
